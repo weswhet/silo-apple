@@ -72,6 +72,10 @@ packages:
   AetherEngine:
     url: https://github.com/Silo-Server/AetherEngine
     revision: f470d8dc610537929c83ef31877287e9d2ad9d28
+    # Personal fork: enable the optional object-audio decoders.
+    traits:
+      - TrueHDObjectAudio
+      - DTSXObjectAudio
   SwiftAssRenderer:
     url: https://github.com/mihai8804858/swift-ass-renderer
     exactVersion: 1.3.1

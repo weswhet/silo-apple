@@ -16,8 +16,10 @@ func tvVisibleRootsFocusRearm(
 
 #if os(tvOS)
 import SwiftUI
+import OSLog
 
 enum TVPersonalRootDestination: Hashable {
+    case playlists
     case watchlist
     case favorites
     case requests
@@ -78,6 +80,8 @@ private struct TVRootPage: View, Equatable {
     let detailReturnFocusRequest: Int
     let menuOwnsFocus: Bool
     let topMenuFocusRelay: TVTopMenuFocusRelay
+    /// Server and profile the page reads from; Playlists rebuilds when it changes.
+    let libraryAuthority: MainTabLibraryAuthority?
 
     init(
         content: TVRootPageContent,
@@ -86,7 +90,8 @@ private struct TVRootPage: View, Equatable {
         focusRequest: Int,
         detailReturnFocusRequest: Int,
         menuOwnsFocus: Bool,
-        topMenuFocusRelay: TVTopMenuFocusRelay
+        topMenuFocusRelay: TVTopMenuFocusRelay,
+        libraryAuthority: MainTabLibraryAuthority?
     ) {
         self.content = content
         self.activeLibrary = activeLibrary
@@ -96,6 +101,7 @@ private struct TVRootPage: View, Equatable {
         self.detailReturnFocusRequest = detailReturnFocusRequest
         self.menuOwnsFocus = menuOwnsFocus
         self.topMenuFocusRelay = topMenuFocusRelay
+        self.libraryAuthority = libraryAuthority
     }
 
     static func == (lhs: TVRootPage, rhs: TVRootPage) -> Bool {
@@ -106,6 +112,7 @@ private struct TVRootPage: View, Equatable {
             && lhs.detailReturnFocusRequest == rhs.detailReturnFocusRequest
             && lhs.menuOwnsFocus == rhs.menuOwnsFocus
             && lhs.topMenuFocusRelay === rhs.topMenuFocusRelay
+            && lhs.libraryAuthority == rhs.libraryAuthority
     }
 
     var body: some View {
@@ -144,6 +151,10 @@ private struct TVRootPage: View, Equatable {
                 isTopMenuFocused: menuOwnsFocus,
                 onTopMenuFocusRequest: requestTopMenuFocus
             )
+        case .personal(.playlists):
+            TVPlaylistsView(focusRequest: focusRequest, isTopMenuFocused: menuOwnsFocus,
+                onMoveUp: requestTopMenuFocus)
+                .id(libraryAuthority)
         case .personal(.watchlist):
             WatchlistView(
                 showsNavigationTitle: false,
@@ -188,6 +199,9 @@ struct TVMainTabView: View {
     /// The previously selected content root stays underneath and is restored
     /// when the user backs out of the personal page.
     @State private var personalRoot: TVPersonalRootDestination?
+    @State private var playlistsAvailable = false
+    @State private var playlistProbeNeedsRetry = true
+    @State private var playlistProbeInFlight = false
     /// Seeded from the startup prefetch so the bar's first frame already
     /// shows the active profile's avatar instead of filling it in late.
     @State private var currentProfile: UserProfile? = {
@@ -445,6 +459,7 @@ struct TVMainTabView: View {
                 backdropURLHint: payload.backdropURL,
                 watchPartyContext: payload.watchPartyContext,
                 shuffle: payload.shuffle,
+                playlist: payload.playlist,
                 onPlaybackStarted: {
                     guard let returnToContentId = payload.returnToContentId,
                           router.presentedPlayer?.id == payload.id else { return }
@@ -471,7 +486,11 @@ struct TVMainTabView: View {
             await loadCurrentProfile()
         }
         .task(id: currentLibraryAuthority) {
+            playlistsAvailable = false
+            playlistProbeNeedsRetry = true
+            if personalRoot == .playlists { personalRoot = nil }
             await loadLibraries(for: currentLibraryAuthority)
+            await refreshPlaylistCapability()
         }
         .onChange(of: closesRequestsRoot, initial: true) { _, close in
             guard close else { return }
@@ -720,7 +739,8 @@ struct TVMainTabView: View {
             focusRequest: contentFocusRequest,
             detailReturnFocusRequest: detailReturnFocusRequest,
             menuOwnsFocus: menuOwnsFocus,
-            topMenuFocusRelay: topMenuFocusRelay
+            topMenuFocusRelay: topMenuFocusRelay,
+            libraryAuthority: currentLibraryAuthority
         )
         .equatable()
     }
@@ -917,6 +937,27 @@ struct TVMainTabView: View {
         )
     }
 
+    private func refreshPlaylistCapability() async {
+        guard playlistProbeNeedsRetry, !playlistProbeInFlight else { return }
+        let authority = currentLibraryAuthority
+        playlistProbeInFlight = true
+        defer { playlistProbeInFlight = false }
+        do {
+            let available = try await SiloAPI.shared.playlistCapability()
+            guard !Task.isCancelled, authority == currentLibraryAuthority else { return }
+            playlistsAvailable = available
+            playlistProbeNeedsRetry = false
+        } catch {
+            guard !Task.isCancelled, authority == currentLibraryAuthority else { return }
+            playlistsAvailable = false
+            playlistProbeNeedsRetry = !PlaylistCapability.isUnsupported(error)
+            if playlistProbeNeedsRetry {
+                Logger(subsystem: "org.siloserver.silo", category: "Playlists")
+                    .debug("Capability probe failed; retry on menu open: \(String(describing: error), privacy: .private)")
+            }
+        }
+    }
+
     private func forYouPanel(isActive: Bool) -> some View {
         TVForYouDropdown(
             entersPanel: isActive && panelEntersFocus,
@@ -927,8 +968,12 @@ struct TVMainTabView: View {
             onExitToContent: { exitPanelToContent() },
             onWatchlist: { closePanel(then: { navigateFromBar(.watchlist) }) },
             onFavorites: { closePanel(then: { navigateFromBar(.favorites) }) },
-            onRecommendations: { closePanel(then: { selectRoot(.recommendations) }) }
+            onRecommendations: { closePanel(then: { selectRoot(.recommendations) }) },
+            onPlaylists: playlistsAvailable ? { closePanel(then: { showPersonalRoot(.playlists) }) } : nil
         )
+        .task(id: isActive) {
+            if isActive { await refreshPlaylistCapability() }
+        }
     }
 
     private func profilePanel(isActive: Bool) -> some View {
