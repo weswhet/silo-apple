@@ -50,6 +50,7 @@ struct PlayerView: View {
     @State private var pictureInPicture = PictureInPictureCoordinator.shared
     /// Set while an iPhone Duo is half-folded with its fold across the screen.
     @State private var tabletopLayout: PlayerTabletopLayout?
+    @State private var externalDisplay = PlayerExternalDisplay()
     @Environment(\.scenePhase) private var scenePhase
     #endif
     #if os(tvOS)
@@ -329,6 +330,7 @@ struct PlayerView: View {
                                 showsLoadingSpinner: showsLoadingSpinner,
                                 onDismiss: { dismissPlayer() }
                             )
+                            .environment(externalDisplay)
                         }
                         #endif
 
@@ -523,6 +525,12 @@ struct PlayerView: View {
             } else {
                 PlayerScreenBrightness.shared.suspend()
             }
+        }
+        // A connected display (a TV, a monitor, display glasses) shows the
+        // picture full screen while the device keeps the controls.
+        .playerExternalDisplay(externalDisplay) {
+            pictureLayers()
+                .ignoresSafeArea()
         }
         #endif
         .onChange(of: viewModel.remoteDismissToken) { _, newValue in
@@ -743,7 +751,22 @@ struct PlayerView: View {
     /// `MobilePlayerGestureLayer`, mounted above this surface.
     ///
     /// Aether owns native/software route selection behind this one surface.
+    @ViewBuilder
     private func playerSurface() -> some View {
+        #if os(iOS)
+        // One surface at a time: the engine draws on the surface bound last,
+        // and a mounted surface binds again on every update.
+        if externalDisplay.isPresented {
+            PlayerExternalDisplayPlaceholder()
+        } else {
+            pictureLayers()
+        }
+        #else
+        pictureLayers()
+        #endif
+    }
+
+    private func pictureLayers() -> some View {
         AetherPlayerSurface(engine: viewModel.aetherEngine)
             .background(Color.black)
             .overlay {
