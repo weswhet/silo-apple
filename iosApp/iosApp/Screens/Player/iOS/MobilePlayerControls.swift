@@ -2,8 +2,8 @@
 import SwiftUI
 
 /// Touch-driven overlay used on iOS/iPadOS. Layout:
-/// - Top strip: close, title block (series eyebrow + episode title), PiP,
-///   AirPlay, rotate, rotation lock
+/// - Top strip: close, title block (series eyebrow + episode title),
+///   external display, PiP, AirPlay, rotate, rotation lock
 /// - Center: skip back, play/pause, skip forward (profile video intervals),
 ///   pinned to the middle of the player rather than between the bars
 /// - Bottom stack: time row (elapsed / status chips / remaining), capsule
@@ -31,6 +31,7 @@ struct MobilePlayerControls: View {
     @State private var showsRemainingTime = true
     @State private var pictureInPicture = PictureInPictureCoordinator.shared
     @State private var orientationCoordinator = PlayerOrientationCoordinator.shared
+    @Environment(PlayerExternalDisplay.self) private var externalDisplay: PlayerExternalDisplay?
     /// Floating stats card. Kept here rather than on the view model because
     /// it is purely presentation, and kept outside the `showControls` gate
     /// below so the auto-hide takes the transport away without it.
@@ -196,7 +197,25 @@ struct MobilePlayerControls: View {
 
     @ViewBuilder
     private var externalPlaybackControls: some View {
-        if !viewModel.isWatchPartyPlayback, pictureInPicture.isSupported, pictureInPicture.hasSource {
+        // Only while a display is connected. Tinted while the picture is on
+        // it, like the rotation lock.
+        if let externalDisplay, externalDisplay.isAvailable {
+            controlButton(
+                systemName: "display",
+                tint: externalDisplay.isPresented ? Color.white.opacity(0.22) : nil
+            ) {
+                externalDisplay.isEnabled.toggle()
+                viewModel.resumeAutoHide()
+            }
+            .accessibilityLabel(Text(externalDisplay.isEnabled
+                ? LocalizedStringResource.playerExternalDisplayShowOnDevice
+                : .playerExternalDisplayShowOnDisplay))
+            .accessibilityIdentifier("player.external-display")
+        }
+
+        // Picture in Picture takes the picture off the external display.
+        if !viewModel.isWatchPartyPlayback, pictureInPicture.isSupported, pictureInPicture.hasSource,
+           externalDisplay?.isPresented != true {
             controlButton(
                 systemName: pictureInPicture.isActive ? "pip.exit" : "pip.enter"
             ) {

@@ -61,6 +61,19 @@ enum AetherDisplayContext {
     private static var activeWindowScene: UIWindowScene? {
         let scenes = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
+        #if os(iOS)
+        // From iOS 27 an external display scene connects only while the
+        // player presents its picture there (`PlayerExternalDisplay`), so its
+        // panel is the one the picture is on. Earlier releases connect one
+        // for a mirrored display too, which shows the device's own screen.
+        if #available(iOS 27, *),
+           let external = scenes.first(where: {
+               $0.session.role == .windowExternalDisplayNonInteractive
+                   && ($0.activationState == .foregroundActive || $0.activationState == .foregroundInactive)
+           }) {
+            return external
+        }
+        #endif
         return scenes.first(where: { $0.activationState == .foregroundActive })
             ?? scenes.first(where: { $0.activationState == .foregroundInactive })
             ?? scenes.first
