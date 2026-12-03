@@ -350,6 +350,59 @@ targets:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
 
+  # Silo Dash: a separate admin app for watching server activity (live
+  # streams, playback history, recently watched) on iPhone, iPhone Duo, and
+  # iPad. It has no sign-in of its own: it reads the Silo app's saved
+  # accounts from the shared keychain group (`AccountStore`) and refreshes
+  # access tokens in memory only, never writing credentials back, as the
+  # Top Shelf extension does. Compiles `iosApp/Shared/` for that.
+  SiloDash:
+    templates: [ShippableProduct]
+    type: application
+    platform: iOS
+    sources:
+      - path: SiloDash
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      # The generated string catalog; Shared code uses its symbols (docs/i18n.md).
+      - path: iosApp/Localizable.xcstrings
+      - path: iosApp/Shared
+        excludes:
+          - "Diagnostics/**"
+      # The Silo app's sign-in look, compiled in unchanged: the Marquee design
+      # system, theme and wordmark, plus LAN server discovery. The screens
+      # themselves are Dash's own (SiloDash/Sources/SignIn), because the
+      # app's view models write its saved accounts and active server.
+      - path: iosApp/Theme
+      - path: iosApp/Extensions/ColorExtensions.swift
+      - path: iosApp/DesignSystem/DevicePower.swift
+      - path: iosApp/DesignSystem/SiloGlass.swift
+      - path: iosApp/DesignSystem/Marquee
+      - path: iosApp/Components/SiloWordmarkView.swift
+      - path: iosApp/Screens/Auth/FormError.swift
+      - path: iosApp/Screens/Auth/ProviderIconView.swift
+      - path: iosApp/Screens/Auth/DiscoveredServerList.swift
+      - path: iosApp/Networking/ServerDiscovery.swift
+      - path: iosApp/Networking/ServerAuthPath.swift
+    configFiles:
+      Debug: Signing/SiloDash.xcconfig
+      Release: Signing/SiloDash.xcconfig
+    settings:
+      base:
+        PRODUCT_NAME: SiloDash
+        INFOPLIST_FILE: SiloDash/Info.plist
+        # Shared app files skip what needs the app's registry or auth service.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SILO_DASH"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: "NO"
+        SDKROOT: iphoneos
+        SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+
   # Unit-test bundle for the iOS Silo app. Hosts the XCTest cases under
   # Tests/ and loads the Silo.app binary so `@testable import Silo` can
   # reach the app's internal types (policies, codecs, formatting helpers).
@@ -523,6 +576,18 @@ schemes:
       config: Debug
       targets:
         - SiloTVTests
+    archive:
+      config: Release
+    analyze:
+      config: Debug
+    profile:
+      config: Release
+  SiloDash:
+    build:
+      targets:
+        SiloDash: all
+    run:
+      config: Debug
     archive:
       config: Release
     analyze:

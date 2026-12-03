@@ -396,6 +396,7 @@ struct MarqueeServerMark: View {
     }
 }
 
+#if !SILO_DASH
 extension MarqueeServerMark {
     /// A saved server's mark: its cached branding logo, else the Silo
     /// project icon, never its initial.
@@ -404,6 +405,7 @@ extension MarqueeServerMark {
                   fallsBackToProjectIcon: true)
     }
 }
+#endif
 
 /// "Now showing" card: which server you're about to sign in to.
 struct MarqueeServerCard: View {
@@ -608,6 +610,7 @@ struct MarqueeNetworkSignInLabel: View {
         self.iconURL = iconURL
     }
 
+    #if !SILO_DASH
     /// The label for a discovered network provider on the server at `serverURL`.
     init(provider: APIv2AuthProvider, serverURL: String) {
         self.init(
@@ -617,6 +620,7 @@ struct MarqueeNetworkSignInLabel: View {
             iconURL: SignInOptions.iconURL(for: provider, serverURL: serverURL)
         )
     }
+    #endif
 
     var body: some View {
         HStack(spacing: 12) {
