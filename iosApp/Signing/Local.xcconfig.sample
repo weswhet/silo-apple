@@ -36,6 +36,10 @@
 // SILO_NOTIFICATION_SERVICE_BUNDLE_ID = com.example.silo.NotificationService
 // SILO_DOWNLOADS_ACTIVITY_BUNDLE_ID   = com.example.silo.DownloadsActivity
 //
+// Silo Dash is a separate app, so its bundle ID needs no prefix:
+//
+// SILO_DASH_BUNDLE_ID = com.example.silo.dash
+//
 // (The Downloads Live Activity extension has no entitlements, so it needs
 // no `.personal.entitlements` variant and works on Personal Teams.)
 //
@@ -50,6 +54,7 @@
 // SILO_TV_ENTITLEMENTS                   = SiloTV.personal.entitlements
 // SILO_TOPSHELF_ENTITLEMENTS             = TopShelf/TopShelf.personal.entitlements
 // SILO_MAC_ENTITLEMENTS                  = SiloMac.personal.entitlements
+// SILO_DASH_ENTITLEMENTS                 = SiloDash/SiloDash.personal.entitlements
 // SILO_USER_INDEPENDENT_KEYCHAIN          = NO
 //
 // Note: Top Shelf → host-app state handoff uses that App Group, so the

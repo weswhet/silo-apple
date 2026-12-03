@@ -1,0 +1,15 @@
+// Silo Dash signing defaults. CI and the paid team use these as-is. Local
+// contributors without access to the paid team can override any of these by
+// dropping a `Local.xcconfig` into this directory.
+//
+// Silo Dash reads the Silo app's saved accounts, so it must be signed by the
+// same team with the same keychain access group (and App Group, where the
+// Silo build has one).
+
+SILO_DASH_BUNDLE_ID = org.siloserver.silo.dash
+SILO_DASH_ENTITLEMENTS = SiloDash/SiloDash.entitlements
+
+PRODUCT_BUNDLE_IDENTIFIER = $(SILO_DASH_BUNDLE_ID)
+CODE_SIGN_ENTITLEMENTS = $(SILO_DASH_ENTITLEMENTS)
+
+#include? "Local.xcconfig"

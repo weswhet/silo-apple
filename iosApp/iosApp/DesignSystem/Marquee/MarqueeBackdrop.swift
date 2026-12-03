@@ -34,17 +34,27 @@ final class MarqueeScene {
         return focus == .profiles ? 2 : 1
     }
 
+    /// Applies a confirmed server's accent colour (its branding's
+    /// `accentColor`, or nil for the plain brand light).
+    func showServer(accentHex: String?) {
+        serverConfirmed = true
+        accent = accentHex.flatMap(Self.clampedAccent)
+    }
+
+    // Silo Dash compiles the Marquee design system without the app's
+    // server registry and auth service.
+    #if !SILO_DASH
     /// Applies a confirmed server's branding. Called after the server answers,
     /// and again from the saved copy on relaunch so the backdrop never jumps.
     func showServer(_ branding: ServerBranding?) {
-        serverConfirmed = true
-        accent = branding?.accentColor.flatMap(Self.clampedAccent)
+        showServer(accentHex: branding?.accentColor)
     }
 
     /// The active server's last known branding, without a network round trip.
     func showActiveServer() {
         showServer(ServerBrandingCache.branding(for: AuthService.shared.serverUrl))
     }
+    #endif
 
     /// Back to the pre-connect state (sign out, change server).
     func showGeneric() {
